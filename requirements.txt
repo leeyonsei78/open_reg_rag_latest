@@ -1,0 +1,13 @@
+# open_reg_rag_latest — runtime requirements
+pydantic>=2.6
+numpy>=1.26
+requests>=2.31
+
+# tests
+pytest>=8.0
+
+# Optional (not required; a dense vector store is implemented on numpy and
+# embeddings are served by local Ollama e.g. `ollama pull bge-m3`):
+# faiss-cpu>=1.8
+# chromadb>=0.5
+# sentence-transformers>=3.0

@@ -1,0 +1,42 @@
+# --- Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# --- OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Experiment scratch / heavy caches (results stay tracked!)
+runs/*/raw_cache/
+runs/_scratch*/
+runs/**/embeddings_*.npz
+data/raw/
+data/interim/
+data/processed/raw_cache/
+
+# --- Model weights / large binaries (never commit)
+*.gguf
+*.ggml
+*.safetensors
+*.bin
+*.pt
+*.onnx
+models/
+.ollama/
+
+# --- logs
+*.log
+nohup.out
+
+# NOTE: run artefacts that SHOULD be committed:
+#   runs/<run_id>/progress.jsonl, summary.md, live_status.json,
+#   run_config.json, repro_manifest.json
+# and the small dataset files:
+#   data/samples/*.jsonl, data/processed/*.jsonl (if small enough; else Git LFS)

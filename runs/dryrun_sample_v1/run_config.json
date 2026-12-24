@@ -1,0 +1,61 @@
+{
+  "run_id": "dryrun_sample_v1",
+  "mode": "dry_run",
+  "created_at": "2026-12-24T15:26:50Z",
+  "updated_at": "2026-12-24T15:26:51Z",
+  "dataset_dir": "data/samples",
+  "dataset_sha256": {
+    "documents.jsonl": "ee934d428163906e76e9fc7bc5d7557a6be9170f87a0d1e8898b15e8c6d77a5c",
+    "provisions.jsonl": "de52172cab77a77256074aa4361912f01d5cc31b4c6635a18f813ed0b43c5628",
+    "qa_pairs.jsonl": "dd4a88f5ef4932e9f57ee89173f0deb077389dc4b5e9e943b57532bc3dc54393"
+  },
+  "snapshot_date": "2026-12-25",
+  "arms": [
+    "arm0_rule",
+    "arm1_longcontext",
+    "arm2a_rag_mixed",
+    "arm2b_rag_datefilter",
+    "arm3_version_aware"
+  ],
+  "models": [
+    "stub-dryrun"
+  ],
+  "thinks": [
+    "off"
+  ],
+  "langs": [
+    "ko",
+    "en"
+  ],
+  "limit": null,
+  "top_k": 5,
+  "seed": 42,
+  "temperature": 0.0,
+  "max_retries": 1,
+  "num_ctx": 8192,
+  "max_context_chars": 24000,
+  "llm_backend": "stub-dryrun",
+  "ollama_url": null,
+  "retriever": "bm25",
+  "embed_model": null,
+  "total_items": 105,
+  "planned_by_cell": {
+    "arm0_rule|stub-dryrun|off|ko": 14,
+    "arm0_rule|stub-dryrun|off|en": 7,
+    "arm1_longcontext|stub-dryrun|off|ko": 14,
+    "arm1_longcontext|stub-dryrun|off|en": 7,
+    "arm2a_rag_mixed|stub-dryrun|off|ko": 14,
+    "arm2a_rag_mixed|stub-dryrun|off|en": 7,
+    "arm2b_rag_datefilter|stub-dryrun|off|ko": 14,
+    "arm2b_rag_datefilter|stub-dryrun|off|en": 7,
+    "arm3_version_aware|stub-dryrun|off|ko": 14,
+    "arm3_version_aware|stub-dryrun|off|en": 7
+  },
+  "argv": [
+    "--dry-run",
+    "--run-id",
+    "dryrun_sample_v1",
+    "--snapshot-date",
+    "2026-12-25"
+  ]
+}
