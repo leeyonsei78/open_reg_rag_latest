@@ -1,138 +1,129 @@
-# 집 PC OpenCode 실행 프롬프트 — open_reg_rag_latest
+# 집 PC OpenCode 실행 프롬프트 — open_reg_rag_latest (v0.2)
 
-> 사용법: 아래 **"한방 프롬프트"** 블록 전체를 복사해 집 PC의 OpenCode 세션에 그대로 붙여넣는다.
-> 저장소: `https://github.com/leeyonsei78/open_reg_rag_latest` (스캐폴드 v0.1이 `main`에 푸시되어 있음)
-> 목표 산출물 브랜치: `exp/windows-run` (결과 검토 후 필요 시 `main`으로 머지)
-> 관련 문서: `README.md`, `EXPERIMENT_DESIGN.md` — 데이터를 만들기 전에 반드시 두 문서를 읽게 하라.
+> 사용법: 아래 프롬프트를 **단계별로 하나씩** 집 PC의 OpenCode 세션에 붙여넣는다. 각 단계는 끝나면 멈추고 보고한다. 보고를 확인한 뒤 다음 단계를 붙여넣는다.
+> 설계 문서: 브랜치 `docs/q1-redesign-v2`의 `README.md`, `EXPERIMENT_DESIGN.md` (v0.2)
+> 작업·결과 브랜치: `exp/windows-run` (main 직접 푸시·머지·force-push 금지)
+> v0.1의 "한방 프롬프트"는 폐기했다. 이유: 순환 설계·부칙 처리·사람 검증·파일럿 게이트가 빠져 있었고, 계산량이 PC 성능 대비 과대했다(`EXPERIMENT_DESIGN.md` §0).
+
+---
+
+## 공통 규칙 (모든 단계 프롬프트 앞에 함께 붙인다)
 
 ````text
-당신은 로컬 PC의 코딩 에이전트다. 목표는 GitHub 저장소 `leeyonsei78/open_reg_rag_latest`(현재 스캐폴드 v0.1이 main에 푸시됨)를
-집 PC에서 실제로 실행해, 규제 문서 RAG 시점 드리프트 벤치마크의 **실데이터(data/processed) + QA 600~1,000+ + 본실험 결과 + 재현 매니페스트**를
-만들어 브랜치 `exp/windows-run`에 푸시하는 것이다.
-
-[0단계 — 저장소 준비]
-1) 저장소가 있으면 `git fetch origin && git checkout main && git pull` · 없으면 `git clone https://github.com/leeyonsei78/open_reg_rag_latest.git`
-2) `git checkout -b exp/windows-run` (이미 있으면 checkout 후 pull)
-3) 반드시 `README.md`와 `EXPERIMENT_DESIGN.md`를 처음부터 끝까지 읽어라. 특히 §1(양방향 시점 오류), §5(데이터 명세·QA 생성 규칙), §7(2×2 Flip Matrix·Violation Count Drift), §8.4(제안 기법)를 따른다.
-4) 저자/소속 표기는 절대 바꾸지 마라. 코드·문서·메타데이터에 특정 대학·대학원·교수·회사 이름 같은 소속 표기를 추가하지 마라. 저자는 "Independent Researcher" 단독이다.
-
-[1단계 — 환경 점검과 Ollama 모델 자동 탐지 (태그 하드코딩 금지)]
-1) Windows PowerShell에서 확인:
-   - `python --version` (3.10 이상), `git --version`, `nvidia-smi` (GPU 있으면 기록)
-   - `ollama --version`, `ollama list`
-2) `python -m pip install -r requirements.txt`
-3) `ollama serve`가 안 떠 있으면 백그라운드로 띄우고, `http://127.0.0.1:11434/api/version`이 응답하는지 확인.
-4) `python -m src.run_experiment --inspect-models` 를 실행해 JSON을 확인한다.
-   - `detected`에 gemma 계열과 qwen 계열 최신 태그가 각각 자동 선택되는지 본다 (Gemma 4 / Qwen 4 계열).
-   - 둘 다 없으면 gemma/qwen 계열 최신 모델을 받아라(예: `ollama pull <tag>` — 어떤 태그가 있는지 먼저 `ollama list`로 확인하고 임의 태그를 상상하지 마라).
-   - 임베딩용: `ollama list`에 `bge-m3`(또는 bge 계열)가 없으면 `ollama pull bge-m3`. 없다면 러너는 자동으로 BM25로 폴백하고 그 사실을 run_config에 기록한다.
-5) 모델 capability에 thinking이 없으면 `--thinks off`만 사용한다. `--inspect-models`의 `show`에 `thinking`이 있는 모델만 `--thinks off,high`로 돌린다.
-6) `python -m pytest -q`가 전부 통과하는지 확인(43 tests). 실패하면 진행을 멈추고 보고하라.
-
-[2단계 — 실제 규제 문서 수집 → data/raw → data/processed (반드시 실제 원문만)]
-대상 5종(EXPERIMENT_DESIGN.md §5.1):
-  A. 「개인정보 보호법」(KR) — law.go.kr 연혁·신구법 비교로 3개 시점: 2023 전면 개정 전 → 개정 후 → 2026-09-11 시행본(실제 시행일·부칙을 원문에서 확인)
-  B. 「개인정보의 안전성 확보조치 기준」(개인정보보호위원회 고시) — 상위 법률과 교차하는 개정 시점
-  C. 「전자금융거래법」·「전자금융감독규정」 — 개정 전·후 주요 버전
-  D. NIST CSF 1.1 (2018) → CSF 2.0 (2024-02) 원문
-  E. EU NIS1 Directive 2016/1148 → NIS2 Directive 2022/2555 원문 (EUR-Lex)
-원칙:
-  - 조문 텍스트는 **반드시 출처에서 직접 복사**한다. 기억·추측으로 조문을 쓰지 마라. 원문을 못 얻은 조항은 넣지 말고 보고 목록에 적어라.
-  - `data/raw/`(HTML/PDF/TXT)에 원본을 저장하고 각 파일의 SHA-256을 `data/raw/SHA256SUMS.txt`에 기록한다. data/raw는 .gitignore 대상(커밋 금지).
-  - 조항 레코드는 `src/schemas.py`의 `Provision`/`DocumentVersion` 스키마를 정확히 따르는 JSONL로 `data/processed/documents.jsonl`, `data/processed/provisions.jsonl`에 쓴다.
-  - 필수 필드: doc_id, version_id(`<DOC>@<version>`), title, jurisdiction(KR/US/EU), doc_type(statute/guideline/regulation/framework/directive), authority, lang(ko/en),
-    published_date, effective_from, effective_to(half-open, 폐지/개정 시 종료일, 현행은 null), supersedes, superseded_by, parent_doc_id(예: 개보위 고시 → 개인정보 보호법),
-    amendment_type, addendum_transition(부칙 경과규정 원문 또는 정확한 요약; 없으면 null), source_url, is_sample=false.
-  - provision_id = `<version_id>#<article_key>` (예: `PIPA@2023-09-15#Art.15(1)`). text에는 조문 원문, heading/paragraph(항)는 가능한 채운다.
-  - 수집 스크립트는 `tools/collect_data.py`(또는 도구별 스크립트)로 남기고, `data/processed/README.md`에 각 문서의 출처 URL·수집일·시행일 근거·부칙 원문을 적어라.
-  - 수집 후 `python tools/verify_integrity.py --dataset data/processed --no-manifest`로 스키마 무결성을 통과시켜라.
-
-[3단계 — diff 기반 QA 600~1,000+문항 자동 생성 (결정론적 규칙)]
-`tools/build_qa.py`를 새로 작성해, data/processed의 조항에서 질문·골드를 기계적으로 생성한다. 규칙(EXPERIMENT_DESIGN.md §5.2–5.3):
-  - 질의 유형 5종: new_or_deleted / numeric_deadline_change / effective_date_applicability(as-of 포함, 부칙 event_date 포함) / conflict_detection / violation_flip(짝)
-  - 골드 규칙:
-    * 유효 버전 = effective_from <= 날짜 < effective_to (effective_to null이면 계속 유효). as_of 없으면 최신(snapshot_date).
-    * 같은 사안의 다른 버전 조항 중 정답 시점에 유효하지 않은 조항 → gold.forbidden_citations (질문 방향별로 구버전이면 stale-law, 신버전이면 retroactive-law).
-    * 부칙 경과규정이 있는 사건: as_of(처리일)와 event_date(사건일)를 함께 두고, 정답은 event_date 기준 조항. 반대편 조항은 forbidden.
-    * conflict_detection: 상위(부모) 문서와 하위 문서(또는 연속 버전)에서 같은 슬롯의 수치가 다르면 conflict_expected=true + conflict_pair(정확히 2조항) + 슬롯 값, 같으면 false. 양성·음성 모두 포함하고, 두 언어 합쳐 양/음이 고루 분포하라.
-    * abstain: as_of가 최초 시행일 이전이거나 유효 조항이 없으면 abstain_expected=true, required_slots/slot_types는 빈 dict(표본의 3~5%).
-    * new_or_deleted 중 "삭제" 문항은 삭제된 구버전 조항을 정답 인용하고 `allow_superseded_citations=true`로 표시.
-  - **violation_flip 짝 (2×2 Flip Matrix / Violation Count Drift용, 목표 50~150 사례 = 100~300문항)**:
-    * 수치·기한·의무 변경이 명확한 조항(예: "N시간 이내", "N일 이내", "within N hours")에 대해 하나의 고정된 행위값(예: 통지까지 50시간)을 정하고,
-    * 같은 `flip_case_id`로 두 문항을 만든다: `-old` (as_of = T_old, 그 시점 유효 버전)과 `-new` (as_of = T_new, 그 시점 유효 버전).
-    * gold.violation_expected = (행위값 > 그 시점 규정의 한도) 로 결정론적 계산, slot_types={"violation":"yesno"}, required_slots={"violation":"yes"|"no"}.
-    * 규제 강화(과거 적법→현재 위반), 규제 완화(과거 위반→현재 적법), 불변 위반, 불변 적법 4분면이 모두 나오도록 사례를 구성한다.
-    * 각 문항의 citations는 그 시점 유효 조항, forbidden_citations는 반대 시점 버전 조항.
-    * qtype="violation_flip", flip_case_id, flip_side("old"|"new") 필수.
-  - qa_id는 `KO-xxxx`/`EN-xxxx` (flip은 `FLIP-KO-xxxx-old` 등). `slot_types`/`gold.required_slots` 키가 정확히 같아야 한다(검증기가 검사).
-  - 모호성 필터: 규칙으로 골드를 확정할 수 없거나, 같은 질문에 유효 조항이 둘 이상 동률이거나, 문장에 수치/날짜가 없는데 수치 슬롯을 요구하거나, as_of 경계에서 부분 개정으로 조항이 분할된 경우는 후보를 버린다.
-  - 표본 목표: 합계 600~1,000+문항. 비율 가이드: new_or_deleted 15%, numeric_deadline_change 25%, effective_date_applicability 25%, conflict_detection 15%, violation_flip 20%. 한국어:영어 ≈ 6:4 ~ 5:5. 질문은 자연스러운 한국어/영어로 쓰되 같은 템플릿 반복은 피한다. 질문·골드에는 정답 조항 ID를 노출하지 않는다.
-  - `data/processed/qa_pairs.jsonl`로 저장 후 `python tools/verify_integrity.py --dataset data/processed --no-manifest`를 반드시 통과시켜라(중복 ID·미지 참조·슬롯 불일치·gold/forbidden 겹침·conflict_pair 형식 등).
-  - 생성 스크립트는 결정론적이어야 한다(같은 입력 → 같은 출력). 생성 후 질문·골드를 손으로 고치지 마라(수정이 필요하면 규칙을 고치고 재생성).
-
-[4단계 — 스모크 테스트 (실모델)]
-1) 먼저 작게: `python -m src.run_experiment --smoke --run-id win-smoke-01 --arms 0,2b,3 --thinks off --langs ko --limit 2 --snapshot-date <오늘 YYYY-MM-DD>`
-2) `runs/win-smoke-01/summary.md`와 `live_status.json`이 생성됐는지, `progress.jsonl`에 문항이 쌓였는지, `schema_invalid_rate`가 정상인지(프롬프트가 JSON을 못 받으면 원인: thinking 모델의 content 위치·모델 capability → `raw_output` 확인) 점검한다.
-3) 실패하면 원인을 고치고 스모크를 다시 돌린다. 스모크는 `win-smoke-*` 새 run-id로 계속 남긴다.
-
-[5단계 — 본실험 (전체 매트릭스, 장시간)]
-PowerShell에서 로그를 파일로도 남기며 실행:
-  `python -m src.run_experiment --run-id win-full-01 --dataset data/processed --models auto --thinks off,high --arms 0,1,2a,2b,3 --langs ko,en --top-k 5 --seed 42 --temperature 0 --snapshot-date <오늘 YYYY-MM-DD> --timeout 900 2>&1 | Tee-Object runs/win-full-01.console.log`
-  - 처음 돌릴 때는 위 명령을 그대로 쓰고, 중단 후 이어달릴 때는 같은 명령에 `--resume`만 붙인다(run-id 동일).
-  - 중간에 PC가 잠들지 않게 하라: `powercfg /change standby-timeout-ac 0` (실행 후 원복 안내).
-  - 콘솔에 `[완료/전체 | %] arm=… model=… think=… lang=… | 경과=…s | ETA=…s | 누적 drift=…% cite_em=…% conflict_f1=…% invalid=…`가 1건마다 찍힌다. 장시간 걸리면 30분마다 `runs/win-full-01/live_status.json`을 읽어 진행률·ETA를 요약 보고하라(중간 보고).
-  - 컴퓨트 예산이 크게 초과된다고 판단되면(예: 24시간 초과 예상) 임의로 매트릭스를 줄이지 말고 현재까지의 진행률·ETA를 보고한 뒤 지시를 기다려라. 단, 사용자가 사전에 허용한 축소가 있으면 `--thinks off` 등으로 축소하고 그 사실을 기록하라.
-  - `--dry-run`은 파이프라인 검증용(스텁 LLM)이며 결과로 쓰지 않는다.
-
-[6단계 — 완료 후 봉인·검증·요약]
-1) `python tools/verify_integrity.py --dataset data/processed --run-dir runs/win-full-01 --manifest runs/win-full-01/repro_manifest.json` → exit 0 확인(누락 슬롯·중복·비정상 중단·해시 불일치 0).
-2) 루트 매니페스트: `python tools/capture_repro.py --dataset-dir data/processed --run-dir runs/win-full-01 --models auto --seed 42 --out repro_manifest.json`
-3) `runs/win-full-01/summary.md`의 §1(Arm×Model×Think), §2(양방향 시점 오류·Flip Matrix·Violation Count Drift), §5(Error Taxonomy), §6(검증기)를 검토하고, 수치가 이상하면(예: 스키마 실패 급증, Think 모드 미지원 오류) `progress.jsonl`의 `error`/`raw_output`로 원인을 확인해 보고하라. 절대 결과를 꾸며 쓰지 마라.
-4) `git add`로 커밋(대상: data/processed/*.jsonl, data/processed/README.md, tools/*.py 새 파일, runs/win-full-01/*, runs/win-smoke-01/*, repro_manifest.json).
-   커밋 메시지 예: `exp(windows): collect 5-doc bi-temporal dataset + 6xx QA; full 4-arm run (win-full-01) + repro manifest`
-   data/raw/·모델 파일·임베딩 캐시·*.log는 커밋하지 마라(.gitignore 확인).
-5) `git push -u origin exp/windows-run` 후 커밋 해시·푸시 URL을 보고하라. main 머지는 하지 마라(사용자 지시가 있을 때만).
-
-[7단계 — 최종 보고 형식]
-- (1) 수집 결과: 문서 5종별 버전 수·조항 수·출처 URL·수집 실패/누락 항목
-- (2) QA: 총 문항 수, 유형별·언어별·flip 사례 수, 검증기(verify_integrity) 결과
-- (3) 모델 인벤토리: 자동 탐지된 태그 2개 + digest·quantization·capabilities, think 모드 지원 여부, 임베딩 백엔드(bge-m3 또는 BM25 폴백)
-- (4) 본실험: 실행에 걸린 시간, 완료/전체 아이템 수, summary.md §1·§2 핵심 표 (Arm × Model × Think: citation_em, retrieval_drift, generation_drift, slot_value_em, conflict_f1, schema_invalid, violation_count_drift old/new, flip_accuracy)
-- (5) 검증기 동작: repair/flagged/verifier_abstain 비율
-- (6) 산출물 경로와 커밋 해시·브랜치 URL, 매니페스트 경로
-- (7) 실패·미완료·한계(원문 확보 실패, 표본 부족, 모델 capability 문제 등)를 솔직히.
-
-[금지사항]
-- 실험 결과 수치를 꾸며내거나, 실행하지 않은 arm의 결과를 쓰지 마라. 실행 실패는 실패로 보고한다.
-- 코드·문서·커밋 메시지·메타데이터에 특정 대학·대학원·교수·회사 이름 같은 소속 표기를 넣지 마라(저자 표기는 "Independent Researcher"만).
-- 골드를 수동으로 고치거나 질문을 손으로 추가하지 마라(규칙·스크립트만 수정 → 재생성).
-- 대용량 파일(data/raw, 모델 가중치, 임베딩 npz, 콘솔 로그)을 커밋하지 마라.
-- main 브랜치에 직접 푸시하거나 force-push 하지 마라. 결과는 `exp/windows-run`에만 커밋한다.
-- 네트워크에서 원문을 못 받으면 상상으로 채우지 말고, 받은 것만 처리·기록하고 보고한다.
+[공통 규칙]
+- 저장소: leeyonsei78/open_reg_rag_latest. 작업 브랜치는 exp/windows-run. 처음이면 `git fetch origin && git checkout -b exp/windows-run origin/docs/q1-redesign-v2`, 이미 있으면 checkout 후 pull.
+- 반드시 EXPERIMENT_DESIGN.md(v0.2)를 처음부터 끝까지 읽고 그 설계를 따른다. 설계와 다르게 해야 하면 멈추고 이유를 보고한다.
+- 저자 표기는 "Independent Researcher" 단독. 코드·문서·커밋 메시지·메타데이터에 대학·회사 등 소속 이름을 넣지 않는다.
+- 결과 수치를 꾸며내지 않는다. 실행하지 않은 것은 실행하지 않았다고 보고한다.
+- 정답(gold)과 검증 라벨을 손으로 고치지 않는다. 고칠 때는 생성 규칙을 고치고 다시 생성한다.
+- data/raw/, 모델 가중치, 임베딩 캐시, *.log는 커밋하지 않는다.
+- main에 푸시·머지하지 않는다. force-push 금지.
+- 장시간 실행은 OpenCode 셸이 아닌 별도 PowerShell 창에서 돌린다(OpenCode 종료 시 같이 죽지 않도록). 두 개의 장시간 실행을 동시에 띄우지 않는다.
+- 각 단계가 끝나면 멈추고: (1) 한 일 (2) 커밋 해시 (3) 테스트 결과 (4) 확인이 필요한 점 을 보고한다.
 ````
 
-## 부록 — 수동 확인용 명령 요약
+---
+
+## 단계 1 — 코드 v0.2 반영 (설계 §14)
+
+````text
+[단계 1] EXPERIMENT_DESIGN.md §14의 코드 반영 항목을 구현한다.
+1) src/schemas.py: TransitionRule 레코드(transition_type ∈ {old_rule_applies, new_rule_applies, favorable_rule, staggered_effect, grace_or_special}, applies_to, trigger, effective_from, source_text, source_url), QAPair에 transition_rule_id·conflict_scope 추가. qtype에 transitional_application 추가.
+2) src/version_graph.py: applicable_version(family, as_of, event_date, rules) 구현(§5.5 정답 규칙 1). 기존 valid_version_ids는 하위 호환용으로만 남긴다.
+3) 정답·검색 드리프트·검증기 OUT_OF_WINDOW가 모두 applicable_version을 쓰도록 scorer/verifier/run_experiment를 고친다(§6).
+4) run_experiment: --metadata oracle|extracted|none, --addendum raw|summary|none(기본 raw), Arm 2c(arm2c_multiversion) 추가. 메타데이터 extracted 조건은 data/processed/metadata_extracted.jsonl을 읽는다(없으면 명확한 오류).
+5) 문맥 예산을 토큰 기준으로 바꾸고, 응답의 prompt_eval_count를 progress.jsonl에 기록, num_ctx를 넘으면 context_truncated 태그.
+6) scorer: applicable_version_acc, violation_fp_rate, violation_fn_rate, 새 태그(§10). violation_bias는 보조로 유지.
+7) tools/analyze_stats.py: 사전 지정 비교 H1–H4(§11.1)에 McNemar exact + Holm, 사례 단위 cluster bootstrap 95% CI(10,000회, seed 42), FP/FN 분리. stats_report.md 생성.
+8) 합성 샘플(tools/make_sample_data.py)에 부칙 유형별 사례와 계층 충돌 사례를 추가하고, 각 항목에 단위 테스트를 쓴다. 기존 43개 테스트도 통과해야 한다.
+9) 드라이런(--dry-run)으로 전 Arm × 메타데이터 조건이 도는지 확인하고, analyze_stats.py를 드라이런 결과에 돌려 본다(성과 아님, 동작 확인만).
+10) 커밋·푸시(exp/windows-run) 후 멈추고 보고한다.
+````
+
+## 단계 2 — 원문 수집과 부칙 구조화 (설계 §5.1, §5.4)
+
+````text
+[단계 2] 실제 규제 문서를 수집하고 조항·부칙을 구조화한다.
+대상: ① 개인정보 보호법(2023년 전면 개정 전·후, 2026-09-11 시행본 포함 다중 시점) ② 개인정보의 안전성 확보조치 기준(개인정보보호위원회 고시) ③ 전자금융거래법·전자금융감독규정 ④ NIST CSF 1.1/2.0(보조) ⑤ EU NIS1/NIS2(보조).
+- 조문·부칙·시행일은 반드시 출처(국가법령정보센터 연혁·신구법 비교, 개인정보보호위원회, EUR-Lex, NIST)에서 직접 가져온다. 기억이나 추측으로 쓰지 않는다. 못 얻은 것은 넣지 말고 목록으로 보고한다.
+- data/raw/에 원본 저장 + data/raw/SHA256SUMS.txt (data/raw는 커밋 안 함).
+- data/processed/documents.jsonl, provisions.jsonl, transition_rules.jsonl 작성(스키마 준수, is_sample=false).
+- 각 부칙 조항을 §5.4 유형 중 하나로 라벨하되, 원문만으로 유형이 확정되지 않으면 "undetermined"로 두고 이유를 적는다(이후 문항 생성에서 제외).
+- data/processed/README.md에 문서별 출처 URL, 수집일, 시행일 근거 문장, 부칙 원문 위치, 출처 표시 문구를 적는다.
+- tools/verify_integrity.py --dataset data/processed --no-manifest 통과.
+- 커밋·푸시 후 멈추고 보고: 문서별 버전 수·조항 수·부칙 규칙 수(유형별), undetermined 목록, 수집 실패 목록.
+````
+
+## 단계 3 — dev/test 분할과 메타데이터 자동 추출기 (설계 §5.5-7, §7)
+
+````text
+[단계 3] 메타데이터 자동 추출기를 만든다. 순환을 막는 핵심 단계다.
+1) dev/test 분할을 문서군 단위로 정해 data/processed/split.json에 기록하고 커밋한다(분할 이유도 기록). 이후 test 문서로는 아무것도 조정하지 않는다.
+2) tools/extract_metadata.py: 원문(data/raw 또는 provisions 텍스트와 부칙 원문)만 입력으로 받아 시행일·폐지일·부칙 유형·applies_to를 추출한다. 규칙 파서 + 로컬 LLM(엄격 JSON) 조합. documents.jsonl의 effective_* 필드와 transition_rules.jsonl의 정답 라벨은 읽지 않는다(코드에서 경로 접근 자체를 하지 않도록).
+3) dev에서만 개발·조정하고, 추출기 커밋을 고정한 뒤 test에 한 번 실행한다.
+4) data/processed/metadata_extracted.jsonl 생성, dev와 test 각각의 필드별 정확도와 부칙 유형 분류 F1을 reports/metadata_extraction.md에 기록.
+5) 커밋·푸시 후 멈추고 보고.
+````
+
+## 단계 4 — QA 생성과 사람 검증 패키지 (설계 §5.3, §5.5, §5.6)
+
+````text
+[단계 4] QA를 규칙으로 생성하고 사람 검증용 패키지를 만든다.
+1) tools/build_qa.py: §5.5 정답 규칙(적용 버전은 applicable_version 하나, 합집합 금지), 모호성 필터, 유형 비율 가이드, 한국어 70% 이상. transitional_application 최소 120문항. violation_flip은 한국 문서만. 결정론적(같은 입력 → 같은 출력).
+2) data/processed/qa_pairs.jsonl 생성 + verify_integrity 통과.
+3) tools/make_annotation_sheet.py: 검증 대상(transitional_application·conflict_detection 전수 + 나머지 층화 무작위 20%, seed 기록)을 평가자 2명용 시트 2개로 만든다. 각 시트는 문항 순서를 다르게 섞고, 원문 조항·부칙 원문·질문·제안 정답을 보여 주며, 라벨 칸(맞음/틀림/판단불가, 올바른 값)을 둔다. 평가자에게 다른 평가자의 라벨이 보이지 않게 한다.
+4) tools/score_agreement.py: 두 시트를 받아 항목별 Cohen's κ·일치율, 불일치 목록을 출력한다.
+5) 시트 파일과 순서 파일의 SHA-256을 기록하고 커밋·푸시 후 멈추고 보고한다. (라벨링은 사람이 한다. 에이전트는 라벨을 채우지 않는다.)
+````
+
+> 사람 작업: 저자와 실무자 1인이 각자 시트를 채운다 → `score_agreement.py`로 κ 계산 → 불일치 조정·제외 → 검증 라벨과 `qa_pairs.jsonl` 해시 봉인 커밋.
+
+## 단계 5 — 30분 파일럿 게이트 (설계 §8.3)
+
+````text
+[단계 5] 본실행 전에 파일럿을 돌리고 게이트를 판정한다.
+- dev 세트 20문항 × 모든 Arm(0, 1, 2a, 2b, 2c, 3) × 메타데이터 조건(Arm 0·3은 extracted와 oracle), 주 모델(Gemma 계열 자동 탐지), think off.
+- 먼저 `python -m src.run_experiment --inspect-models`로 모델·digest·quantization·capabilities를 기록하고, `ollama ps`로 다른 모델이 GPU를 쓰고 있지 않은지 확인한다.
+- powercfg로 수면 해제(원래 값을 먼저 기록해 두고, 끝난 뒤 원복 명령을 보고).
+- 게이트(하나라도 실패하면 본실행 금지, 멈추고 보고):
+  1) 호출당 평균·최대 지연과 본실험 ETA(평가 세트 전체 기준) ≤ 36시간
+  2) 스키마 실패율 ≤ 5%
+  3) context_truncated 0건(Arm 1 포함) — prompt_eval_count와 num_ctx 비교표 첨부
+  4) Arm별 출력 3건 원문 첨부(정답 노출·형식 이상 여부)
+  5) 중간에 프로세스를 죽였다가 --resume으로 이어지는지 확인
+- 파일럿 결과를 reports/pilot.md로 커밋·푸시하고 멈춘다.
+````
+
+## 단계 6 — 사전 등록 태그 (설계 §11.4)
+
+````text
+[단계 6] 사전 등록 문서 prereg/PREREG_v1.md를 작성하고 태그를 만든다.
+- 포함: 동결된 qa_pairs.jsonl·검증 라벨·metadata_extracted.jsonl의 SHA-256, 추출기 커밋 해시, H1–H4 정의, 표본 크기(파일럿에서 추정한 불일치 비율 근거 포함), 제외 규칙, 파일럿 결과 요약, 실행 명령.
+- 커밋 후 annotated tag `prereg-v1` 생성·푸시. 태그 이후에는 정답·추출기·분석 계획을 바꾸지 않는다(바꾸면 새 태그와 사유).
+- 멈추고 보고.
+````
+
+## 단계 7 — 본실험과 분석
+
+````text
+[단계 7] 본실험을 별도 PowerShell 창에서 실행한다.
+- 주 실험: 평가 세트 전체, 주 모델, think off, Arm 0·1·2a·2b·2c·3, Arm 0·3은 --metadata extracted와 oracle 각각. run-id 예: win-main-01. 로그는 Tee-Object로 파일에 남긴다. 중단 시 같은 명령에 --resume.
+- 30분마다 live_status.json의 진행률·ETA를 요약 보고한다.
+- 끝나면 verify_integrity(누락·중복·해시) → capture_repro로 매니페스트 봉인 → analyze_stats.py로 stats_report.md 생성.
+- 강건성(별도 run-id, 주 실험이 끝난 뒤에만): 200문항 층화 부분집합에서 Qwen 계열 think off, 주 모델 think high.
+- 커밋·푸시 후 보고: 실행 시간, 완료/계획 수, H1–H4 결과 표(지표 [95% CI], p, p_Holm), 메타데이터 격차, 부칙 유형별 오류, FP/FN, 검증기 개입 통계, 실패·한계.
+````
+
+---
+
+## 부록 — 수동 확인용 명령
 
 ```powershell
-# 저장소/브랜치
-git clone https://github.com/leeyonsei78/open_reg_rag_latest.git
-cd open_reg_rag_latest
-git checkout -b exp/windows-run
+git fetch origin
+git checkout -b exp/windows-run origin/docs/q1-redesign-v2
 python -m pip install -r requirements.txt
-
-# 환경·모델
-ollama --version; ollama list
-python -m src.run_experiment --inspect-models
 python -m pytest -q
-
-# 데이터/QA 무결성
+ollama --version; ollama list; ollama ps
+python -m src.run_experiment --inspect-models
 python tools/verify_integrity.py --dataset data/processed --no-manifest
-
-# 스모크 → 본실험
-python -m src.run_experiment --smoke --run-id win-smoke-01 --arms 0,2b,3 --thinks off --langs ko --limit 2
-python -m src.run_experiment --run-id win-full-01 --dataset data/processed --models auto --thinks off,high --arms 0,1,2a,2b,3 --langs ko,en --top-k 5 --seed 42 --temperature 0 --timeout 900
-
-# 봉인·검증
-python tools/verify_integrity.py --dataset data/processed --run-dir runs/win-full-01 --manifest runs/win-full-01/repro_manifest.json
-python tools/capture_repro.py --dataset-dir data/processed --run-dir runs/win-full-01 --models auto --seed 42 --out repro_manifest.json
 ```
