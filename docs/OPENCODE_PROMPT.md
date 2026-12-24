@@ -14,7 +14,7 @@
 1) 저장소가 있으면 `git fetch origin && git checkout main && git pull` · 없으면 `git clone https://github.com/leeyonsei78/open_reg_rag_latest.git`
 2) `git checkout -b exp/windows-run` (이미 있으면 checkout 후 pull)
 3) 반드시 `README.md`와 `EXPERIMENT_DESIGN.md`를 처음부터 끝까지 읽어라. 특히 §1(양방향 시점 오류), §5(데이터 명세·QA 생성 규칙), §7(2×2 Flip Matrix·Violation Count Drift), §8.4(제안 기법)를 따른다.
-4) 저자/소속 표기는 절대 바꾸지 마라. 코드·문서에 "연세대", "정보대학원", 사람 이름을 추가하지 마라. 저자는 "Independent Researcher" 단독이다.
+4) 저자/소속 표기는 절대 바꾸지 마라. 코드·문서·메타데이터에 특정 대학·대학원·교수·회사 이름 같은 소속 표기를 추가하지 마라. 저자는 "Independent Researcher" 단독이다.
 
 [1단계 — 환경 점검과 Ollama 모델 자동 탐지 (태그 하드코딩 금지)]
 1) Windows PowerShell에서 확인:
@@ -104,7 +104,7 @@ PowerShell에서 로그를 파일로도 남기며 실행:
 
 [금지사항]
 - 실험 결과 수치를 꾸며내거나, 실행하지 않은 arm의 결과를 쓰지 마라. 실행 실패는 실패로 보고한다.
-- "연세대/정보대학원/교수 이름"을 문서·코드·메타데이터에 넣지 마라.
+- 코드·문서·커밋 메시지·메타데이터에 특정 대학·대학원·교수·회사 이름 같은 소속 표기를 넣지 마라(저자 표기는 "Independent Researcher"만).
 - 골드를 수동으로 고치거나 질문을 손으로 추가하지 마라(규칙·스크립트만 수정 → 재생성).
 - 대용량 파일(data/raw, 모델 가중치, 임베딩 npz, 콘솔 로그)을 커밋하지 마라.
 - main 브랜치에 직접 푸시하거나 force-push 하지 마라. 결과는 `exp/windows-run`에만 커밋한다.
