@@ -3,6 +3,7 @@
 > 사용법: 아래 프롬프트를 **단계별로 하나씩** 집 PC의 OpenCode 세션에 붙여넣는다. 각 단계는 끝나면 멈추고 보고한다. 보고를 확인한 뒤 다음 단계를 붙여넣는다.
 > 설계 문서: 브랜치 `docs/q1-redesign-v2`의 `README.md`, `EXPERIMENT_DESIGN.md` (v0.2)
 > 작업·결과 브랜치: `exp/windows-run` (main 직접 푸시·머지·force-push 금지)
+> **스모크 1차 이후에는 [`OPENCODE_PROMPT_v0.2_run.md`](OPENCODE_PROMPT_v0.2_run.md)를 쓴다** (현재 상태 보존, 임베딩·스키마 수정, 축소 규칙, 파일럿 게이트, 사전 등록, 본실험 큐).
 > v0.1의 "한방 프롬프트"는 폐기했다. 이유: 순환 설계·부칙 처리·사람 검증·파일럿 게이트가 빠져 있었고, 계산량이 PC 성능 대비 과대했다(`EXPERIMENT_DESIGN.md` §0).
 
 ---
